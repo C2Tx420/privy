@@ -37,14 +37,43 @@ function WalletLogger() {
     window.addEventListener('eip6963:announceProvider', handler);
     window.dispatchEvent(new Event('eip6963:requestProvider'));
 
+    // --- POLYFILL EIP-6963 FOR KAIA WALLET ---
+    const announceKaiaProvider = () => {
+      const klaytnProvider = (window as any).klaytn;
+      if (klaytnProvider) {
+        const kaiaInfo = {
+          uuid: '3506709b-0d33-46bc-81cc-24151322045e', // Random UUID
+          name: 'Kaia Wallet',
+          icon: 'https://www.kaiawallet.io/img/favicon-32x32.png',
+          rdns: 'io.kaiawallet'
+        };
+
+        window.dispatchEvent(
+          new CustomEvent('eip6963:announceProvider', {
+            detail: {
+              info: kaiaInfo,
+              provider: klaytnProvider,
+            },
+          })
+        );
+      }
+    };
+
+    // Delay to let the extension inject its window object first
     setTimeout(() => {
+      announceKaiaProvider();
+      
       console.log('📋 Total installed wallets:', detected.size);
       console.log('📋 List:', [...detected.values()]);
       logLegacy();
-    }, 1000);
+    }, 500);
+
+    // Also respond to any repeated requests from Privy
+    window.addEventListener('eip6963:requestProvider', announceKaiaProvider);
 
     return () => {
       window.removeEventListener('eip6963:announceProvider', handler);
+      window.removeEventListener('eip6963:requestProvider', announceKaiaProvider);
     };
   }, []);
 
